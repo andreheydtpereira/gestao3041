@@ -1,0 +1,168 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc(uid) {
+      return get(/databases/$(database)/documents/users/$(uid));
+    }
+
+    function hasProfile() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function role() {
+      return hasProfile() ? userDoc(request.auth.uid).data.role : "";
+    }
+
+    function isGestorGlobal() {
+      return role() == "gestor_global";
+    }
+
+    function isGestorSetor() {
+      return role() == "gestor_setor";
+    }
+
+    function isGestor() {
+      return isGestorGlobal() || isGestorSetor();
+    }
+
+    function isManutentor() {
+      return role() == "manutentor";
+    }
+
+    function mySetor() {
+      return hasProfile() ? userDoc(request.auth.uid).data.setorPrincipalId : "";
+    }
+
+    function myAreaPadrinho() {
+      return hasProfile() ? userDoc(request.auth.uid).data.areaPadrinhoId : "";
+    }
+
+    function validRole(v) {
+      return v in ["manutentor", "gestor_setor", "gestor_global"];
+    }
+
+    match /users/{uid} {
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.role == "manutentor"
+        && request.resource.data.nome is string
+        && request.resource.data.email is string;
+
+      allow read: if signedIn() && (
+        request.auth.uid == uid
+        || isGestorGlobal()
+        || (isGestorSetor() && resource.data.setorPrincipalId == mySetor())
+      );
+
+      allow update: if
+        isGestorGlobal()
+        || (
+          isGestorSetor()
+          && resource.data.setorPrincipalId == mySetor()
+          && request.resource.data.setorPrincipalId == mySetor()
+          && request.resource.data.role in ["manutentor", "gestor_setor"]
+        )
+        || (
+          request.auth.uid == uid
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.setorPrincipalId == resource.data.setorPrincipalId
+          && request.resource.data.areaPadrinhoId == resource.data.areaPadrinhoId
+        );
+
+      allow delete: if isGestorGlobal();
+    }
+
+    match /setores/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isGestorGlobal()
+        || (isGestorSetor() && request.resource.data.setorId == mySetor());
+    }
+
+    match /areas/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isGestorGlobal()
+        || (isGestorSetor() && request.resource.data.setorId == mySetor());
+    }
+
+    match /maquinas/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isGestorGlobal()
+        || (isGestorSetor() && request.resource.data.setorId == mySetor());
+    }
+
+    match /materiais/{id} {
+      allow read: if signedIn() && (
+        isGestorGlobal()
+        || resource.data.setorId == ""
+        || resource.data.setorId == mySetor()
+      );
+      allow create, update, delete: if isGestorGlobal()
+        || (isGestorSetor() && request.resource.data.setorId == mySetor());
+    }
+
+    match /pendencias/{id} {
+      allow read: if signedIn() && (
+        isGestorGlobal()
+        || resource.data.setorId == mySetor()
+      );
+
+      allow create: if signedIn()
+        && request.resource.data.setorId is string
+        && request.resource.data.areaId is string
+        && (
+          isGestorGlobal()
+          || (isGestorSetor() && request.resource.data.setorId == mySetor())
+          || (isManutentor()
+            && request.resource.data.setorId == mySetor()
+            && request.resource.data.areaId == myAreaPadrinho())
+        );
+
+      allow update: if
+        isGestorGlobal()
+        || (
+          isGestorSetor()
+          && resource.data.setorId == mySetor()
+        )
+        || (
+          isManutentor()
+          && resource.data.setorId == mySetor()
+          && resource.data.areaId == myAreaPadrinho()
+          && request.resource.data.diff(resource.data).changedKeys().hasOnly(["status", "materialStatus", "descricao"])
+        );
+
+      allow delete: if isGestorGlobal()
+        || (isGestorSetor() && resource.data.setorId == mySetor());
+    }
+
+    match /tasks/{id} {
+      allow read: if signedIn() && (
+        isGestorGlobal()
+        || resource.data.setorId == mySetor()
+        || resource.data.manutentorId == request.auth.uid
+      );
+
+      allow create: if isGestorGlobal()
+        || (isGestorSetor() && request.resource.data.setorId == mySetor());
+
+      allow update: if
+        isGestorGlobal()
+        || (
+          isGestorSetor()
+          && resource.data.setorId == mySetor()
+        )
+        || (
+          isManutentor()
+          && resource.data.manutentorId == request.auth.uid
+          && request.resource.data.diff(resource.data).changedKeys().hasOnly(["status"])
+        );
+
+      allow delete: if isGestorGlobal()
+        || (isGestorSetor() && resource.data.setorId == mySetor());
+    }
+  }
+}

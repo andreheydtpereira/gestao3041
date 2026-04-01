@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Prometeon 30.4.1</title>
+  <link rel="stylesheet" href="style.css"/>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+</head>
+<body>
+  <section id="authScreen" class="screen active">
+    <div class="card auth-card">
+      <h1>Prometeon 30.4.1</h1>
+      <p class="muted">firebase CDN revisado • pronto para GitHub Pages</p>
+
+      <div class="row">
+        <button class="small active" data-auth-tab="login">Entrar</button>
+        <button class="small" data-auth-tab="register">Criar acesso</button>
+      </div>
+
+      <div id="paneLogin" class="pane active">
+        <label>Email</label>
+        <input id="loginEmail" type="email" placeholder="seuemail@empresa.com" />
+        <label>Senha</label>
+        <input id="loginSenha" type="password" placeholder="********" />
+        <div class="row mt">
+          <button id="btnLogin">Entrar</button>
+        </div>
+      </div>
+
+      <div id="paneRegister" class="pane">
+        <label>Nome</label>
+        <input id="regNome" type="text" />
+        <label>Email</label>
+        <input id="regEmail" type="email" />
+        <label>Senha</label>
+        <input id="regSenha" type="password" />
+        <label>Especialidade</label>
+        <input id="regEspecialidade" type="text" placeholder="mecanica / eletrica / geral" />
+        <div class="row mt">
+          <button id="btnRegister">Criar acesso inicial</button>
+        </div>
+      </div>
+
+      <div id="authMsg" class="msg"></div>
+      <div id="authDiag" class="msg diag"></div>
+    </div>
+  </section>
+
+  <section id="appScreen" class="screen">
+    <aside class="sidebar">
+      <div>
+        <h2>Prometeon</h2>
+        <div id="sessionInfo" class="muted"></div>
+      </div>
+
+      <div class="stack">
+        <button class="nav-btn active" data-view="dashboard">Dashboard</button>
+        <button class="nav-btn" data-view="pendencias">Pendências</button>
+        <button class="nav-btn" data-view="programacao">Programação</button>
+        <button class="nav-btn role-gestor" data-view="estrutura">Estrutura</button>
+        <button class="nav-btn role-gestor" data-view="usuarios">Usuários</button>
+        <button class="nav-btn role-gestor" data-view="materiais">Materiais</button>
+        <button class="nav-btn role-gestor" data-view="teste">Teste</button>
+      </div>
+
+      <button id="btnLogout" class="danger">Sair</button>
+    </aside>
+
+    <main class="content">
+      <header class="topbar">
+        <h1 id="viewTitle">Dashboard</h1>
+        <div class="row">
+          <button id="btnRefresh">Atualizar</button>
+        </div>
+      </header>
+
+      <section id="view-dashboard" class="view active">
+        <div class="grid grid-4">
+          <div class="card clickable" data-kpi="todas">
+            <div class="label">Pendências no escopo</div>
+            <div class="big" id="kpiPendencias">0</div>
+          </div>
+          <div class="card clickable" data-kpi="seguranca">
+            <div class="label">Segurança</div>
+            <div class="big" id="kpiSeguranca">0</div>
+          </div>
+          <div class="card clickable" data-kpi="nao_concluida">
+            <div class="label">Não concluídas</div>
+            <div class="big" id="kpiNaoConcluidas">0</div>
+          </div>
+          <div class="card clickable" data-kpi="hoje">
+            <div class="label">Tasks hoje</div>
+            <div class="big" id="kpiHoje">0</div>
+          </div>
+        </div>
+
+        <div class="grid grid-2">
+          <div class="card">
+            <h3>Resumo operacional</h3>
+            <div id="dashboardResumo" class="stack"></div>
+          </div>
+          <div class="card">
+            <h3>Carga da equipe</h3>
+            <div id="dashboardEquipe" class="stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-pendencias" class="view">
+        <div class="grid grid-2">
+          <div class="card">
+            <h3>Abrir pendência</h3>
+            <div class="form-grid">
+              <label>Setor</label>
+              <select id="pSetor"></select>
+              <label>Área</label>
+              <select id="pArea"></select>
+              <label>Máquina</label>
+              <select id="pMaquina"></select>
+              <label>Atividade</label>
+              <input id="pAtividade" type="text" />
+              <label>Tipo</label>
+              <select id="pTipo">
+                <option value="seguranca">segurança</option>
+                <option value="producao">produção</option>
+                <option value="qualidade">qualidade</option>
+                <option value="melhoria">melhoria</option>
+              </select>
+              <label>Criticidade</label>
+              <select id="pCriticidade">
+                <option value="alta">alta</option>
+                <option value="media">média</option>
+                <option value="baixa">baixa</option>
+              </select>
+              <label>Tempo preparação (h)</label>
+              <input id="pTempoPreparacao" type="number" step="0.5" value="0.5" />
+              <label>Tempo execução (h)</label>
+              <input id="pTempoExecucao" type="number" step="0.5" value="1" />
+              <label>Quantidade manutentores</label>
+              <select id="pQuantidadeManutentores">
+                <option value="1">1</option>
+                <option value="2">2</option>
+              </select>
+              <label>Esforço</label>
+              <select id="pEsforco">
+                <option value="leve">leve</option>
+                <option value="medio">médio</option>
+                <option value="pesado">pesado</option>
+              </select>
+              <label>Descrição</label>
+              <textarea id="pDescricao"></textarea>
+
+              <label>Buscar material</label>
+              <input id="materialQuickSearch" type="text" list="materiaisDatalist" placeholder="digite para sugerir material" />
+              <datalist id="materiaisDatalist"></datalist>
+              <div id="smartMaterialSuggestions" class="stack mini"></div>
+
+              <label>Materiais selecionados</label>
+              <div id="selectedMaterials" class="stack mini"></div>
+
+              <label>Status</label>
+              <select id="pStatus">
+                <option value="aberta">aberta</option>
+                <option value="nao_concluida">não concluída</option>
+                <option value="aguardando_material">aguardando material</option>
+                <option value="programada">programada</option>
+              </select>
+              <label>Material status</label>
+              <select id="pMaterialStatus">
+                <option value="nao_definido">não definido</option>
+                <option value="aguardando_material">aguardando material</option>
+                <option value="material_separado">material separado</option>
+              </select>
+            </div>
+            <div class="row mt">
+              <button id="btnSalvarPendencia">Salvar pendência</button>
+            </div>
+            <div id="pendenciaMsg" class="msg"></div>
+          </div>
+
+          <div class="card">
+            <h3>Filtros</h3>
+            <div class="form-grid">
+              <label>Status</label>
+              <select id="fStatus">
+                <option value="">todos</option>
+                <option value="aberta">aberta</option>
+                <option value="em_atendimento">em atendimento</option>
+                <option value="nao_concluida">não concluída</option>
+                <option value="aguardando_material">aguardando material</option>
+                <option value="programada">programada</option>
+                <option value="concluida">concluída</option>
+                <option value="pausada">pausada</option>
+              </select>
+              <label>Tipo</label>
+              <select id="fTipo">
+                <option value="">todos</option>
+                <option value="seguranca">segurança</option>
+                <option value="producao">produção</option>
+                <option value="qualidade">qualidade</option>
+                <option value="melhoria">melhoria</option>
+              </select>
+              <label>Criticidade</label>
+              <select id="fCriticidade">
+                <option value="">todas</option>
+                <option value="alta">alta</option>
+                <option value="media">média</option>
+                <option value="baixa">baixa</option>
+              </select>
+            </div>
+            <div class="row mt">
+              <button id="btnAplicarFiltros">Aplicar</button>
+              <button id="btnLimparFiltros" class="secondary">Limpar</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Lista de pendências</h3>
+          <div id="listaPendencias" class="stack"></div>
+        </div>
+      </section>
+
+      <section id="view-programacao" class="view">
+        <div class="grid grid-2">
+          <div class="card">
+            <h3>Motor 30.4.1</h3>
+            <div class="form-grid">
+              <label>Data base</label>
+              <input id="programDate" type="date" />
+              <label>Filtro técnico</label>
+              <select id="technicalFilter">
+                <option value="">todos</option>
+              </select>
+            </div>
+            <div class="row mt">
+              <button id="btnGerarDia" class="role-gestor">Gerar dia</button>
+              <button id="btnGerarSemana" class="role-gestor">Gerar semana</button>
+              <button id="btnReprocessarNaoConcluidas" class="role-gestor">Reprocessar não concluídas</button>
+              <button id="btnVerMeuDia">Ver meu dia</button>
+            </div>
+            <div id="programMsg" class="msg"></div>
+          </div>
+          <div class="card">
+            <h3>Resumo da programação</h3>
+            <div id="programResumo" class="stack"></div>
+            <h3 class="mt">Previsão de materiais da semana</h3>
+            <div id="weekMaterialsResumo" class="stack"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Tasks</h3>
+          <div id="listaTasks" class="stack"></div>
+        </div>
+      </section>
+
+      <section id="view-estrutura" class="view">
+        <div class="grid grid-3">
+          <div class="card">
+            <h3>Novo setor</h3>
+            <label>Nome</label>
+            <input id="setorNome" type="text" />
+            <div class="row mt"><button id="btnSalvarSetor">Salvar setor</button></div>
+          </div>
+          <div class="card">
+            <h3>Nova área</h3>
+            <label>Setor</label>
+            <select id="areaSetor"></select>
+            <label>Nome</label>
+            <input id="areaNome" type="text" />
+            <div class="row mt"><button id="btnSalvarArea">Salvar área</button></div>
+          </div>
+          <div class="card">
+            <h3>Nova máquina</h3>
+            <label>Setor</label>
+            <select id="maqSetor"></select>
+            <label>Área</label>
+            <select id="maqArea"></select>
+            <label>Nome</label>
+            <input id="maqNome" type="text" />
+            <div class="row mt"><button id="btnSalvarMaquina">Salvar máquina</button></div>
+          </div>
+        </div>
+        <div class="grid grid-3">
+          <div class="card"><h3>Setores</h3><div id="listaSetores" class="stack"></div></div>
+          <div class="card"><h3>Áreas</h3><div id="listaAreas" class="stack"></div></div>
+          <div class="card"><h3>Máquinas</h3><div id="listaMaquinas" class="stack"></div></div>
+        </div>
+      </section>
+
+      <section id="view-usuarios" class="view">
+        <div class="card">
+          <h3>Usuários</h3>
+          <div id="listaUsuarios" class="stack"></div>
+        </div>
+      </section>
+
+      <section id="view-materiais" class="view">
+        <div class="grid grid-2">
+          <div class="card">
+            <h3>Novo material</h3>
+            <label>Código</label>
+            <input id="matCodigo" type="text" />
+            <label>Descrição</label>
+            <input id="matDescricao" type="text" />
+            <div class="row mt"><button id="btnSalvarMaterial">Salvar material</button></div>
+          </div>
+          <div class="card">
+            <h3>Importação CSV</h3>
+            <p class="muted">Formato: codigo,descricao</p>
+            <input id="matCsv" type="file" accept=".csv,text/csv" />
+            <div class="row mt"><button id="btnImportarCsv">Importar CSV</button></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Materiais</h3>
+          <input id="materialsSearch" type="text" placeholder="buscar material por código ou descrição" />
+          <div id="listaMateriais" class="stack"></div>
+        </div>
+      </section>
+
+      <section id="view-teste" class="view">
+        <div class="card">
+          <h3>Dados de teste</h3>
+          <div class="row">
+            <button id="btnCarregarTeste">Carregar teste</button>
+            <button id="btnRemoverTeste" class="danger">Remover teste</button>
+          </div>
+          <div id="testeMsg" class="msg"></div>
+        </div>
+      </section>
+    </main>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
